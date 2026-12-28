@@ -6,6 +6,7 @@ use Contributte\Console\Application;
 use Contributte\Console\CommandLoader\ContainerCommandLoader;
 use Contributte\Console\Http\ConsoleRequestFactory;
 use Nette\DI\CompilerExtension;
+use Nette\DI\Definitions\Reference;
 use Nette\DI\Definitions\ServiceDefinition;
 use Nette\DI\Definitions\Statement;
 use Nette\DI\MissingServiceException;
@@ -165,6 +166,16 @@ class ConsoleExtension extends CompilerExtension
 				} elseif (is_array($tags['console.command'])) {
 					$commandName = Arrays::get($tags['console.command'], 'name', null);
 				}
+			}
+
+			// Command without own name is named by the tag, alias with setup would be a new instance
+			if (
+				is_string($commandName)
+				&& $commandName !== ''
+				&& $service instanceof ServiceDefinition
+				&& !$service->getEntity() instanceof Reference
+			) {
+				$service->addSetup('if (?->getName() === null) { ?->setName(?); }', ['@self', '@self', $commandName]);
 			}
 
 			$aliases = [];
