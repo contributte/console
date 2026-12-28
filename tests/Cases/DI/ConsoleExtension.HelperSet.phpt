@@ -54,6 +54,34 @@ Toolkit::test(function (): void {
 
 	// Our helper set
 	Assert::type(FooHelperSet::class, $container->getByType(Application::class)->getHelperSet());
+	Assert::same($container->getByType(FooHelperSet::class), $container->getByType(Application::class)->getHelperSet());
+});
+
+// Class name and statement create own helperSet, name of service refers to the existing one
+Toolkit::test(function (): void {
+	$configs = [
+		['Tests\Fixtures\FooHelperSet', false],
+		['Tests\Fixtures\FooHelperSet()', false],
+		['@fooHelperSet', true],
+	];
+
+	foreach ($configs as [$helperSet, $existing]) {
+		$container = ContainerBuilder::of()
+			->withCompiler(function (Compiler $compiler) use ($helperSet): void {
+				$compiler->addExtension('console', new ConsoleExtension(true));
+				$compiler->addConfig(Neonkit::load(<<<NEON
+					console:
+						helperSet: {$helperSet}
+
+					services:
+						fooHelperSet: Tests\Fixtures\FooHelperSet
+				NEON));
+			})->build();
+
+		$applicationHelperSet = $container->getByType(Application::class)->getHelperSet();
+		Assert::type(FooHelperSet::class, $applicationHelperSet);
+		Assert::same($existing, $container->getService('fooHelperSet') === $applicationHelperSet, $helperSet);
+	}
 });
 
 // Own helper
@@ -85,4 +113,23 @@ Toolkit::test(function (): void {
 				NEON));
 			})->build();
 	}, InvalidConfigurationException::class, "~The item 'console.+helperSet' expects to be string\|Nette\\\\DI\\\\Definitions\\\\Statement, null given\.~");
+});
+
+// Own helperSet created by method of service
+Toolkit::test(function (): void {
+	foreach (['@factory::create', '@factory::create()', '@Tests\Fixtures\FooHelperSetFactory::create'] as $helperSet) {
+		$container = ContainerBuilder::of()
+			->withCompiler(function (Compiler $compiler) use ($helperSet): void {
+				$compiler->addExtension('console', new ConsoleExtension(true));
+				$compiler->addConfig(Neonkit::load(<<<NEON
+					console:
+						helperSet: {$helperSet}
+
+					services:
+						factory: Tests\Fixtures\FooHelperSetFactory
+				NEON));
+			})->build();
+
+		Assert::type(FooHelperSet::class, $container->getByType(Application::class)->getHelperSet(), $helperSet);
+	}
 });

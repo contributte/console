@@ -92,7 +92,11 @@ class ConsoleExtension extends CompilerExtension
 
 		// Register given or default HelperSet
 		if ($config->helperSet !== null) {
-			$applicationDef->addSetup('setHelperSet', [new Statement($config->helperSet)]);
+			$applicationDef->addSetup('setHelperSet', [
+				is_string($config->helperSet) && (!str_starts_with($config->helperSet, '@') || str_contains($config->helperSet, '::'))
+					? new Statement($config->helperSet)
+					: $config->helperSet,
+			]);
 		}
 
 		// Register extra helpers
