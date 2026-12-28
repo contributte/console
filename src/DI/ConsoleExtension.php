@@ -103,7 +103,7 @@ class ConsoleExtension extends CompilerExtension
 		// Register extra helpers
 		foreach ($config->helpers as $helperName => $helperConfig) {
 			$helperDef = $builder->addDefinition($this->prefix('helper.' . $helperName))
-				->setFactory(new Statement($helperConfig))
+				->setFactory($helperConfig instanceof Statement ? $helperConfig : new Statement($helperConfig))
 				->setAutowired(false);
 
 			$applicationDef->addSetup('?->getHelperSet()->set(?)', ['@self', $helperDef]);

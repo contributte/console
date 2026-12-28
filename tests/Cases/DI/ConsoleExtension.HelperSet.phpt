@@ -8,6 +8,7 @@ use Nette\DI\Compiler;
 use Nette\DI\InvalidConfigurationException;
 use Symfony\Component\Console\Application;
 use Tester\Assert;
+use Tests\Fixtures\FooHelper;
 use Tests\Fixtures\FooHelperSet;
 
 require_once __DIR__ . '/../../bootstrap.php';
@@ -99,6 +100,31 @@ Toolkit::test(function (): void {
 	// 4 default helpers
 	// 1 foo helper
 	Assert::count(5, $container->getByType(Application::class)->getHelperSet()->getIterator());
+});
+
+// Own helper given by class name, statement and existing service
+Toolkit::test(function (): void {
+	foreach (['Tests\Fixtures\FooHelper' => false, 'Tests\Fixtures\FooHelper()' => false, '@fooHelper' => true] as $helper => $existing) {
+		$container = ContainerBuilder::of()
+			->withCompiler(function (Compiler $compiler) use ($helper): void {
+				$compiler->addExtension('console', new ConsoleExtension(true));
+				$compiler->addConfig(Neonkit::load(<<<NEON
+					console:
+						helpers:
+							- {$helper}
+
+					services:
+						fooHelper: Tests\Fixtures\FooHelper
+				NEON));
+			})->build();
+
+		$service = $container->getService('fooHelper');
+		assert($service instanceof FooHelper);
+
+		$applicationHelper = $container->getByType(Application::class)->getHelperSet()->get($service->getName());
+		Assert::type(FooHelper::class, $applicationHelper);
+		Assert::same($existing, $service === $applicationHelper, $helper);
+	}
 });
 
 // Null helperSet
